@@ -3,7 +3,8 @@
            (java.awt.event InputEvent)
            (java.time Duration Instant)
            (org.hid4java HidDevice HidManager HidServicesListener HidServicesSpecification))
-  (:require [chime.core :as ch]))
+  (:require [chime.core :as ch]
+            [cljfx.api :as fx]))
 
 (def vec-vendorid 0x5f3)
 (def vec-footpedal-productid 0xff)
@@ -55,6 +56,26 @@
          :robot robot
          :poll (ch/chime-at (ch/periodic-seq (Instant/now) (Duration/ofMillis 10)) (dev-poller dev robot))}))))
 
+; ui
+(def *state (atom {:title "Title" :connected false}))
+
+(defn connect-button [{:keys [connected]}]
+  {:fx/type :button
+   :text (if connected "Disconnect" "Connect")
+   :on-action (fn [_]
+                (when (not connected) (connect-device (get-device (list-devices) vec-vendorid vec-footpedal-productid)))
+                (swap! *state assoc :connected (not connected)))})
+
+(defn root [{:keys [connected]}]
+  {:fx/type :stage :showing true :title "title" :width 300 :height 100 :scene 
+    {:fx/type :scene :root 
+      {:fx/type :v-box :alignment :center :children 
+        [
+         {:fx/type connect-button :connected connected}
+        ]}}})
+
+(def renderer (fx/create-renderer :middleware (fx/wrap-map-desc assoc :fx/type root)))
+
 (defn -main [& args]
   (System/setProperty "java.awt.headless" "false")
-  (connect-device (get-device (list-devices) vec-vendorid vec-footpedal-productid)))
+  (fx/mount-renderer *state renderer))
